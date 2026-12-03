@@ -63,7 +63,7 @@ const AdminLayout = () => {
         <ul className="sidebar-menu">
           <li>
             <NavLink to="/admin/dashboard" className={({ isActive }) => `sidebar-link ${isActive ? 'active' : ''}`}>
-              <i className="fas fa-chart-line"></i> Dashboard
+              <i className="fas fa-chart-line"></i> Dashboard Overview
             </NavLink>
           </li>
           <li>
@@ -82,8 +82,23 @@ const AdminLayout = () => {
             </NavLink>
           </li>
           <li>
+            <NavLink to="/admin/services" className={({ isActive }) => `sidebar-link ${isActive ? 'active' : ''}`}>
+              <i className="fas fa-concierge-bell"></i> Manage Services
+            </NavLink>
+          </li>
+          <li>
+            <NavLink to="/admin/products" className={({ isActive }) => `sidebar-link ${isActive ? 'active' : ''}`}>
+              <i className="fas fa-box-open"></i> Manage Products
+            </NavLink>
+          </li>
+          <li>
+            <NavLink to="/admin/orders" className={({ isActive }) => `sidebar-link ${isActive ? 'active' : ''}`}>
+              <i className="fas fa-shopping-cart"></i> Manage Orders
+            </NavLink>
+          </li>
+          <li>
             <NavLink to="/admin/messages" className={({ isActive }) => `sidebar-link ${isActive ? 'active' : ''}`}>
-              <i className="fas fa-envelope"></i> View Messages
+              <i className="fas fa-envelope"></i> Manage Messages
             </NavLink>
           </li>
           <li>
@@ -91,7 +106,17 @@ const AdminLayout = () => {
               <i className="fas fa-user-shield"></i> Manage Users
             </NavLink>
           </li>
-          <li style={{ marginTop: '15px', borderTop: '1px solid rgba(255,255,255,0.1)', paddingTop: '15px' }}>
+          <li>
+            <NavLink to="/admin/reports" className={({ isActive }) => `sidebar-link ${isActive ? 'active' : ''}`}>
+              <i className="fas fa-chart-pie"></i> Reports &amp; Analytics
+            </NavLink>
+          </li>
+          <li>
+            <NavLink to="/admin/settings" className={({ isActive }) => `sidebar-link ${isActive ? 'active' : ''}`}>
+              <i className="fas fa-cog"></i> Settings
+            </NavLink>
+          </li>
+          <li style={{ marginTop: '12px', borderTop: '1px solid rgba(255,255,255,0.1)', paddingTop: '12px' }}>
             <NavLink to="/" className="sidebar-link">
               <i className="fas fa-globe"></i> Back to Website
             </NavLink>

@@ -62,12 +62,12 @@ const UserLayout = () => {
         <ul className="sidebar-menu">
           <li>
             <NavLink to="/user/dashboard" className={({ isActive }) => `sidebar-link ${isActive ? 'active' : ''}`}>
-              <i className="fas fa-home"></i> Home
+              <i className="fas fa-home"></i> Dashboard
             </NavLink>
           </li>
           <li>
-            <NavLink to="/services" className="sidebar-link">
-              <i className="fas fa-concierge-bell"></i> Available Services
+            <NavLink to="/user/pets" className={({ isActive }) => `sidebar-link ${isActive ? 'active' : ''}`}>
+              <i className="fas fa-paw"></i> My Pets
             </NavLink>
           </li>
           <li>
@@ -76,11 +76,41 @@ const UserLayout = () => {
             </NavLink>
           </li>
           <li>
+            <NavLink to="/user/health-records" className={({ isActive }) => `sidebar-link ${isActive ? 'active' : ''}`}>
+              <i className="fas fa-notes-medical"></i> Health Records
+            </NavLink>
+          </li>
+          <li>
+            <NavLink to="/user/adoptions" className={({ isActive }) => `sidebar-link ${isActive ? 'active' : ''}`}>
+              <i className="fas fa-heart"></i> Adoption Requests
+            </NavLink>
+          </li>
+          <li>
+            <NavLink to="/user/orders" className={({ isActive }) => `sidebar-link ${isActive ? 'active' : ''}`}>
+              <i className="fas fa-shopping-bag"></i> My Orders
+            </NavLink>
+          </li>
+          <li>
+            <NavLink to="/user/notifications" className={({ isActive }) => `sidebar-link ${isActive ? 'active' : ''}`}>
+              <i className="fas fa-bell"></i> Notifications
+            </NavLink>
+          </li>
+          <li>
             <NavLink to="/user/profile" className={({ isActive }) => `sidebar-link ${isActive ? 'active' : ''}`}>
               <i className="fas fa-user-circle"></i> My Profile
             </NavLink>
           </li>
-          <li style={{ marginTop: '15px', borderTop: '1px solid rgba(255,255,255,0.1)', paddingTop: '15px' }}>
+          <li>
+            <NavLink to="/user/settings" className={({ isActive }) => `sidebar-link ${isActive ? 'active' : ''}`}>
+              <i className="fas fa-cog"></i> Settings
+            </NavLink>
+          </li>
+          <li>
+            <NavLink to="/services" className="sidebar-link">
+              <i className="fas fa-concierge-bell"></i> Available Services
+            </NavLink>
+          </li>
+          <li style={{ marginTop: '12px', borderTop: '1px solid rgba(255,255,255,0.1)', paddingTop: '12px' }}>
             <NavLink to="/" className="sidebar-link">
               <i className="fas fa-globe"></i> Back to Website
             </NavLink>

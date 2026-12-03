@@ -361,4 +361,5 @@ const DB = {
   }
 };
 
+DB.users = DB.usersManager;
 window.PetCareDB = DB;

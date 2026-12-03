@@ -74,6 +74,7 @@ const Header = () => {
           <li><NavLink to="/services" onClick={() => setIsMenuOpen(false)}>Services</NavLink></li>
           <li><NavLink to="/about" onClick={() => setIsMenuOpen(false)}>About us</NavLink></li>
           <li><NavLink to="/location" onClick={() => setIsMenuOpen(false)}>Location & hours</NavLink></li>
+          <li><NavLink to="/pet-care-tips" onClick={() => setIsMenuOpen(false)}>Pet Care Tips</NavLink></li>
           <li><NavLink to="/contact" onClick={() => setIsMenuOpen(false)}>Contact</NavLink></li>
         </ul>
       </div>
