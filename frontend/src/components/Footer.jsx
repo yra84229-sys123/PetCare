@@ -12,7 +12,8 @@ const Footer = () => {
               <span>PawBuddy</span>
             </Link>
             <p className="paw-footer-tagline">
-              Providing love, comfort, and quality care for your furry companions.
+              Your trusted companion in pet care. We help pet owners give their furry friends a
+              happier, healthier life through love, care, and helpful advice.
             </p>
             <div className="paw-footer-socials">
               <a href="https://facebook.com" target="_blank" rel="noreferrer" aria-label="Facebook">

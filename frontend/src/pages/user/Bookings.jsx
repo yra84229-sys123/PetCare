@@ -200,8 +200,8 @@ const UserBookings = () => {
                       </td>
                       <td className="table-actions">
                         {(b.status === 'Pending' || b.status === 'Confirmed') && (
-                          <button className="btn-icon delete" title="Cancel Booking" onClick={() => handleCancelBooking(b.id)}>
-                            <i className="fas fa-times-circle"></i> Cancel
+                          <button type="button" className="btn-icon delete" title="Cancel Booking" aria-label="Cancel Booking" onClick={() => handleCancelBooking(b.id)}>
+                            <i className="fas fa-times-circle"></i>
                           </button>
                         )}
                       </td>
@@ -216,11 +216,11 @@ const UserBookings = () => {
 
       {/* Booking Modal */}
       {isModalOpen && (
-        <div className="modal active">
-          <div className="modal-content">
+        <div className="modal active" onClick={handleCloseModal}>
+          <div className="modal-content" onClick={(e) => e.stopPropagation()}>
             <div className="modal-header">
               <h3>Request Appointment</h3>
-              <button className="modal-close" onClick={handleCloseModal}>&times;</button>
+              <button type="button" className="modal-close" onClick={handleCloseModal}>&times;</button>
             </div>
             <form onSubmit={handleBookingSubmit}>
               <div className="modal-body">
@@ -246,31 +246,29 @@ const UserBookings = () => {
                   </small>
                 </div>
 
-                <div className="modal-grid-2">
-                  <div className="form-group">
-                    <label>Service *</label>
-                    <select 
-                      className="form-control" 
-                      required
-                      value={bookingFormData.service}
-                      onChange={(e) => setBookingFormData({...bookingFormData, service: e.target.value})}
-                    >
-                      <option value="" disabled>Select Service</option>
-                      <option value="Physical Exam">Physical Exam</option>
-                      <option value="Dental Care">Dental Care</option>
-                      <option value="Flea and Tick Control">Flea and Tick Control</option>
-                      <option value="Pet Nutrition">Pet Nutrition</option>
-                      <option value="Pet Food">Pet Food</option>
-                      <option value="Pet Accessories">Pet Accessories</option>
-                      <option value="Health Products">Health Products</option>
-                      <option value="Pet Adoption">Pet Adoption</option>
-                      <option value="Training Supplies">Training Supplies</option>
-                      <option value="Pet Grooming">Pet Grooming</option>
-                      <option value="Warm Bathing">Warm Bathing</option>
-                      <option value="Pet Vaccination">Pet Vaccination</option>
-                      <option value="Pet Boarding">Pet Boarding</option>
-                    </select>
-                  </div>
+                <div className="form-group">
+                  <label>Service *</label>
+                  <select 
+                    className="form-control" 
+                    required
+                    value={bookingFormData.service}
+                    onChange={(e) => setBookingFormData({...bookingFormData, service: e.target.value})}
+                  >
+                    <option value="" disabled>Select Service</option>
+                    <option value="Physical Exam">Physical Exam</option>
+                    <option value="Dental Care">Dental Care</option>
+                    <option value="Flea and Tick Control">Flea and Tick Control</option>
+                    <option value="Pet Nutrition">Pet Nutrition</option>
+                    <option value="Pet Food">Pet Food</option>
+                    <option value="Pet Accessories">Pet Accessories</option>
+                    <option value="Health Products">Health Products</option>
+                    <option value="Pet Adoption">Pet Adoption</option>
+                    <option value="Training Supplies">Training Supplies</option>
+                    <option value="Pet Grooming">Pet Grooming</option>
+                    <option value="Warm Bathing">Warm Bathing</option>
+                    <option value="Pet Vaccination">Pet Vaccination</option>
+                    <option value="Pet Boarding">Pet Boarding</option>
+                  </select>
                 </div>
 
                 <div className="modal-grid-2">
