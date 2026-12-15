@@ -198,19 +198,33 @@ function Services() {
     setReviewIndex((prev) => (prev - 1 + REVIEWS_DATA.length) % REVIEWS_DATA.length);
   };
 
-  const openAppointmentModal = async (serviceName) => {
-    const currentUser = await window.PetCareDB?.auth?.getCurrentUser();
-    if (!currentUser) {
-      alert("Please log in or register to book an appointment.");
-      navigate('/login');
-      return;
-    }
+
+const openAppointmentModal = async (serviceName) => {
+  const token = sessionStorage.getItem('petcare_token');
+  const storedUser = sessionStorage.getItem('petcare_logged_in_user');
+
+  let currentUser = null;
+
+  try {
+    currentUser = storedUser ? JSON.parse(storedUser) : null;
+  } catch {
+    currentUser = null;
+  }
+
+  if (!token || !currentUser) {
+    alert('Please log in or register to book an appointment.');
+    navigate('/login');
+    return;
+  }
+
+  // Keep the rest of your existing booking function below this point.
+
     // Redirect to user bookings with pre-selected service
-    navigate('/user/bookings', { 
-      state: { 
-        selectedService: serviceName, 
-        autoOpenModal: true 
-      } 
+    navigate('/user/bookings', {
+      state: {
+        selectedService: serviceName,
+        autoOpenModal: true
+      }
     });
   };
 

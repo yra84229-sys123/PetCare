@@ -23,3 +23,29 @@ dist-ssr
 *.njsproj
 *.sln
 *.sw?
+
+# Environment files and secrets
+.env
+.env.*
+!.env.example
+backend/.env
+frontend/.env
+
+# Laravel generated files
+backend/vendor/
+backend/bootstrap/cache/*.php
+backend/storage/*.key
+
+# Temporary backups and copied files
+*.backup
+*.bak
+admin-bookings-accidental-copy.txt
+original-admin-dashboard.txt
+original-user-bookings-ui.txt
+
+# Python helper files that are not part of the application
+backend/copy_pets.php
+
+
+# Accidental Laravel files outside the backend project
+/app/

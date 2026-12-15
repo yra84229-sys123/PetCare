@@ -1,146 +1,307 @@
-import { useEffect, useState } from 'react';
+
+import { useCallback, useEffect, useState } from 'react';
 import { useOutletContext, Link, useLocation } from 'react-router-dom';
+import api from '../../services/api';
+
+const getRows = (response) => {
+  const data = response?.data;
+  if (Array.isArray(data)) return data;
+  if (Array.isArray(data?.data)) return data.data;
+  return [];
+};
+
+const toDateString = (value) => {
+  if (!value) return '';
+  return String(value).slice(0, 10);
+};
+
+const services = [
+  'Physical Exam',
+  'Dental Care',
+  'Flea and Tick Control',
+  'Pet Nutrition',
+  'Pet Food',
+  'Pet Accessories',
+  'Health Products',
+  'Pet Adoption',
+  'Training Supplies',
+  'Pet Grooming',
+  'Warm Bathing',
+  'Pet Vaccination',
+  'Pet Boarding',
+  'Vaccination',
+  'Grooming',
+  'Emergency Care',
+];
 
 const UserBookings = () => {
-  const { user } = useOutletContext();
+  const context = useOutletContext() || {};
+  const user = context.user;
   const location = useLocation();
+
   const [owner, setOwner] = useState(null);
   const [bookings, setBookings] = useState([]);
   const [pets, setPets] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [saving, setSaving] = useState(false);
   const [searchTerm, setSearchTerm] = useState('');
-  
-  // Modal state
+  const [error, setError] = useState('');
   const [isModalOpen, setIsModalOpen] = useState(false);
+
   const [bookingFormData, setBookingFormData] = useState({
     petId: '',
     service: '',
     date: '',
     time: '09:00',
-    notes: ''
+    notes: '',
   });
 
-  const loadData = async () => {
-    if (window.PetCareDB && user) {
-      try {
-        const owners = await window.PetCareDB.owners.getAll();
-        const currentOwner = owners.find(o => o.email.toLowerCase() === user.email.toLowerCase());
-        setOwner(currentOwner);
+  const tomorrow = () => {
+    const date = new Date();
+    date.setDate(date.getDate() + 1);
 
-        if (currentOwner) {
-          const allBookings = await window.PetCareDB.bookings.getAll();
-          const myBookings = allBookings.filter(b => b.ownerId === currentOwner.id);
-          const allPets = await window.PetCareDB.pets.getAll();
-          const myPets = allPets.filter(p => p.ownerId === currentOwner.id);
-          
-          setBookings(myBookings);
-          setPets(myPets);
-        }
-      } catch (error) {
-        console.error("Error loading bookings data", error);
-      }
-    }
-    setLoading(false);
+    const year = date.getFullYear();
+    const month = String(date.getMonth() + 1).padStart(2, '0');
+    const day = String(date.getDate()).padStart(2, '0');
+
+    return `${year}-${month}-${day}`;
   };
 
-  useEffect(() => {
-    const title = document.getElementById("page-title");
-    const desc = document.getElementById("page-desc");
-    if (title) title.textContent = "My Bookings";
-    if (desc) desc.textContent = "View your past and upcoming appointments, and book new services.";
-    
-    loadData();
-  }, [user]);
+  const loadData = useCallback(async () => {
+    setLoading(true);
+    setError('');
+
+    try {
+      const [ownerResponse, petResponse, bookingResponse] =
+        await Promise.all([
+          api.get('/owners'),
+          api.get('/pets'),
+          api.get('/bookings'),
+        ]);
+
+      const owners = getRows(ownerResponse);
+      const allPets = getRows(petResponse);
+      const allBookings = getRows(bookingResponse);
+
+      const currentOwner =
+        owners.find(
+          (item) =>
+            user?.id != null &&
+            Number(item.user_id ?? item.userId) === Number(user.id)
+        ) ||
+        owners.find(
+          (item) =>
+            item.email?.toLowerCase() === user?.email?.toLowerCase()
+        ) ||
+        null;
+
+      setOwner(currentOwner);
+
+      const ownerPets = currentOwner
+        ? allPets.filter(
+            (pet) =>
+              Number(pet.owner_id ?? pet.ownerId) ===
+              Number(currentOwner.id)
+          )
+        : [];
+
+      setPets(ownerPets);
+
+      const ownerBookings = currentOwner
+        ? allBookings.filter(
+            (booking) =>
+              Number(booking.owner_id ?? booking.ownerId) ===
+              Number(currentOwner.id)
+          )
+        : [];
+
+      setBookings(ownerBookings);
+    } catch (err) {
+      console.error('Error loading booking data:', err);
+
+      setError(
+        err.response?.data?.message ||
+          'Could not load bookings. Please check your connection and sign in again.'
+      );
+    } finally {
+      setLoading(false);
+    }
+  }, [user?.id, user?.email]);
 
   useEffect(() => {
-    if (location.state?.autoOpenModal && !loading && owner) {
-      const tomorrow = new Date();
-      tomorrow.setDate(tomorrow.getDate() + 1);
-      
-      setBookingFormData(prev => ({
-        ...prev,
-        date: tomorrow.toISOString().split('T')[0],
-        service: location.state.selectedService || prev.service
+    const title = document.getElementById('page-title');
+    const desc = document.getElementById('page-desc');
+
+    if (title) title.textContent = 'My Bookings';
+
+    if (desc) {
+      desc.textContent =
+        'View your past and upcoming appointments, and book new services.';
+    }
+
+    loadData();
+  }, [loadData]);
+
+  useEffect(() => {
+    if (location.state?.autoOpenModal && !loading) {
+      setBookingFormData((previous) => ({
+        ...previous,
+        date: tomorrow(),
+        service: location.state.selectedService || previous.service,
       }));
+
       setIsModalOpen(true);
-      
-      // Clear history state to prevent reopening on reload
       window.history.replaceState({}, document.title);
     }
-  }, [location.state, loading, owner]);
-
-  const handleCancelBooking = async (id) => {
-    if (window.confirm("Are you sure you want to cancel this booking?")) {
-      try {
-        const b = await window.PetCareDB.bookings.getById(id);
-        if (b) {
-          b.status = "Cancelled";
-          await window.PetCareDB.bookings.update(b.id, b);
-          alert("Booking cancelled successfully!");
-          loadData();
-        }
-      } catch (error) {
-        alert("Error cancelling booking: " + error.message);
-      }
-    }
-  };
+  }, [location.state, loading]);
 
   const handleOpenModal = () => {
-    if (!owner) {
-      alert("Please update your profile information first before booking an appointment.");
-      return;
-    }
-    const tomorrow = new Date();
-    tomorrow.setDate(tomorrow.getDate() + 1);
-    
-    setBookingFormData({
-      ...bookingFormData,
-      date: tomorrow.toISOString().split('T')[0]
-    });
+    setError('');
+
+    setBookingFormData((previous) => ({
+      ...previous,
+      petId: pets.some(
+        (pet) => String(pet.id) === String(previous.petId)
+      )
+        ? previous.petId
+        : '',
+      date: tomorrow(),
+    }));
+
     setIsModalOpen(true);
   };
 
   const handleCloseModal = () => {
-    setIsModalOpen(false);
-  };
-
-  const handleBookingSubmit = async (e) => {
-    e.preventDefault();
-    if (!owner) return;
-
-    const data = {
-      ownerId: owner.id,
-      petId: bookingFormData.petId,
-      service: bookingFormData.service,
-      date: bookingFormData.date,
-      time: bookingFormData.time,
-      status: "Pending",
-      notes: bookingFormData.notes.trim()
-    };
-
-    try {
-      await window.PetCareDB.bookings.create(data);
-      alert("Booking request sent successfully!");
-      handleCloseModal();
-      loadData();
-    } catch (err) {
-      alert(err.message);
+    if (!saving) {
+      setIsModalOpen(false);
+      setError('');
     }
   };
 
-  const filteredBookings = bookings.filter(b => {
-    const serviceName = b.service.toLowerCase();
-    const pet = pets.find(p => p.id === b.petId);
-    const petName = pet ? pet.name.toLowerCase() : "";
-    const term = searchTerm.toLowerCase();
-    return serviceName.includes(term) || petName.includes(term) || b.id.toLowerCase().includes(term);
-  }).sort((a, b) => new Date(b.date + 'T' + b.time) - new Date(a.date + 'T' + a.time));
+  const handleBookingSubmit = async (event) => {
+    event.preventDefault();
+    setError('');
+
+    if (!owner) {
+      setError(
+        'Your owner profile could not be found. Please update your profile or contact the administrator.'
+      );
+      return;
+    }
+
+    if (
+      !pets.some(
+        (pet) => String(pet.id) === String(bookingFormData.petId)
+      )
+    ) {
+      setError('Please select one of your pets.');
+      return;
+    }
+
+    setSaving(true);
+
+    try {
+      await api.post('/bookings', {
+        pet_id: Number(bookingFormData.petId),
+        service: bookingFormData.service,
+        date: bookingFormData.date,
+        time: bookingFormData.time,
+        notes: bookingFormData.notes.trim(),
+      });
+
+      setIsModalOpen(false);
+
+      setBookingFormData({
+        petId: '',
+        service: '',
+        date: tomorrow(),
+        time: '09:00',
+        notes: '',
+      });
+
+      await loadData();
+      alert('Booking request sent successfully!');
+    } catch (err) {
+      const message =
+        err.response?.data?.message ||
+        Object.values(err.response?.data?.errors || {}).flat()[0] ||
+        err.message ||
+        'Could not create your booking.';
+
+      setError(String(message));
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const handleCancelBooking = async (id) => {
+    if (
+      !window.confirm('Are you sure you want to cancel this booking?')
+    ) {
+      return;
+    }
+
+    try {
+      await api.put(`/bookings/${id}`, {
+        status: 'Cancelled',
+      });
+
+      await loadData();
+      alert('Booking cancelled successfully!');
+    } catch (err) {
+      alert(
+        err.response?.data?.message ||
+          'Could not cancel this booking.'
+      );
+    }
+  };
+
+  const filteredBookings = bookings
+    .filter((booking) => {
+      const pet = pets.find(
+        (item) =>
+          Number(item.id) ===
+          Number(booking.pet_id ?? booking.petId)
+      );
+
+      const term = searchTerm.toLowerCase();
+
+      return [
+        String(booking.id ?? ''),
+        pet?.name || '',
+        booking.service || '',
+        booking.status || '',
+      ].some((value) =>
+        String(value).toLowerCase().includes(term)
+      );
+    })
+    .sort(
+      (a, b) =>
+        new Date(`${toDateString(b.date)}T${b.time || '00:00'}`) -
+        new Date(`${toDateString(a.date)}T${a.time || '00:00'}`)
+    );
+
+  const fieldStyle = {
+    width: '100%',
+    boxSizing: 'border-box',
+  };
 
   return (
     <>
-      <section className="dashboard-actions" style={{ display: 'flex', justifyContent: 'flex-end', marginBottom: '20px' }}>
-        <button className="btn-primary" onClick={handleOpenModal}>
-          <i className="fas fa-plus"></i> Book Service
+      <section
+        className="dashboard-actions"
+        style={{
+          display: 'flex',
+          justifyContent: 'flex-end',
+          marginBottom: '20px',
+        }}
+      >
+        <button
+          type="button"
+          className="btn-primary"
+          onClick={handleOpenModal}
+        >
+          <i className="fas fa-plus" /> Book Service
         </button>
       </section>
 
@@ -148,17 +309,28 @@ const UserBookings = () => {
         <div className="panel-header">
           <div className="action-bar">
             <div className="search-bar">
-              <i className="fas fa-search"></i>
-              <input 
-                type="text" 
-                className="form-control" 
-                placeholder="Search appointments..." 
+              <i className="fas fa-search" />
+              <input
+                type="text"
+                className="form-control"
+                placeholder="Search appointments..."
                 value={searchTerm}
-                onChange={(e) => setSearchTerm(e.target.value)}
+                onChange={(event) =>
+                  setSearchTerm(event.target.value)
+                }
               />
             </div>
           </div>
         </div>
+
+        {error && !isModalOpen && (
+          <p
+            role="alert"
+            style={{ padding: '12px 20px', color: '#b42318' }}
+          >
+            {error}
+          </p>
+        )}
 
         <div className="table-responsive">
           <table>
@@ -167,41 +339,147 @@ const UserBookings = () => {
                 <th>Booking ID</th>
                 <th>Pet Name</th>
                 <th>Service</th>
-                <th>Date & Time</th>
+                <th>Date &amp; Time</th>
                 <th>Status</th>
                 <th>Notes</th>
                 <th>Actions</th>
               </tr>
             </thead>
+
             <tbody>
               {loading ? (
-                <tr><td colSpan="7" style={{ textAlign: 'center', color: 'var(--text-muted)', padding: '40px 0' }}>Loading...</td></tr>
+                <tr>
+                  <td
+                    colSpan="7"
+                    style={{
+                      textAlign: 'center',
+                      color: 'var(--text-muted)',
+                      padding: '40px 0',
+                    }}
+                  >
+                    Loading...
+                  </td>
+                </tr>
               ) : !owner ? (
-                <tr><td colSpan="7" style={{ textAlign: 'center', color: 'var(--text-muted)', padding: '40px 0' }}>Please complete your profile first to view bookings.</td></tr>
+                <tr>
+                  <td
+                    colSpan="7"
+                    style={{
+                      textAlign: 'center',
+                      color: 'var(--text-muted)',
+                      padding: '40px 0',
+                    }}
+                  >
+                    Please complete your profile first to view bookings.
+                  </td>
+                </tr>
               ) : filteredBookings.length === 0 ? (
-                <tr><td colSpan="7" style={{ textAlign: 'center', color: 'var(--text-muted)', padding: '40px 0' }}>No bookings found.</td></tr>
+                <tr>
+                  <td
+                    colSpan="7"
+                    style={{
+                      textAlign: 'center',
+                      color: 'var(--text-muted)',
+                      padding: '40px 0',
+                    }}
+                  >
+                    No bookings found.
+                  </td>
+                </tr>
               ) : (
-                filteredBookings.map(b => {
-                  const pet = pets.find(p => p.id === b.petId);
-                  let badgeClass = "badge-pending";
-                  if (b.status === "Confirmed") badgeClass = "badge-confirmed";
-                  if (b.status === "Completed") badgeClass = "badge-completed";
-                  if (b.status === "Cancelled") badgeClass = "badge-cancelled";
+                filteredBookings.map((booking) => {
+                  const pet = pets.find(
+                    (item) =>
+                      Number(item.id) ===
+                      Number(booking.pet_id ?? booking.petId)
+                  );
+
+                  const status = String(
+                    booking.status || 'Pending'
+                  ).trim();
+
+                  const normalizedStatus = status.toLowerCase();
+
+                  const badgeClass = {
+                    pending: 'badge-pending',
+                    confirmed: 'badge-confirmed',
+                    completed: 'badge-completed',
+                    cancelled: 'badge-cancelled',
+                  }[normalizedStatus] || 'badge-pending';
+
+                  const canCancel = [
+                    'pending',
+                    'confirmed',
+                  ].includes(normalizedStatus);
 
                   return (
-                    <tr key={b.id}>
-                      <td><strong style={{ color: 'var(--primary)' }}>{b.id}</strong></td>
-                      <td><strong>{pet ? pet.name : 'Unknown Pet'}</strong></td>
-                      <td><span className="badge" style={{ backgroundColor: 'var(--bg-light)', color: 'var(--primary)', fontWeight: 600 }}>{b.service}</span></td>
-                      <td>{b.date} {b.time}</td>
-                      <td><span className={`badge ${badgeClass}`}>{b.status}</span></td>
-                      <td style={{ maxWidth: '150px', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }} title={b.notes || ''}>
-                        {b.notes || <span style={{ color: 'var(--text-muted)', fontStyle: 'italic' }}>None</span>}
+                    <tr key={booking.id}>
+                      <td>
+                        <strong style={{ color: 'var(--primary)' }}>
+                          {booking.id}
+                        </strong>
                       </td>
+
+                      <td>
+                        <strong>{pet?.name || 'Unknown Pet'}</strong>
+                      </td>
+
+                      <td>
+                        <span
+                          className="badge"
+                          style={{
+                            backgroundColor: 'var(--bg-light)',
+                            color: 'var(--primary)',
+                            fontWeight: 600,
+                          }}
+                        >
+                          {booking.service}
+                        </span>
+                      </td>
+
+                      <td>
+                        {toDateString(booking.date)} {booking.time}
+                      </td>
+
+                      <td>
+                        <span className={`badge ${badgeClass}`}>
+                          {status}
+                        </span>
+                      </td>
+
+                      <td
+                        style={{
+                          maxWidth: '150px',
+                          overflow: 'hidden',
+                          textOverflow: 'ellipsis',
+                          whiteSpace: 'nowrap',
+                        }}
+                        title={booking.notes || ''}
+                      >
+                        {booking.notes || (
+                          <span
+                            style={{
+                              color: 'var(--text-muted)',
+                              fontStyle: 'italic',
+                            }}
+                          >
+                            None
+                          </span>
+                        )}
+                      </td>
+
                       <td className="table-actions">
-                        {(b.status === 'Pending' || b.status === 'Confirmed') && (
-                          <button type="button" className="btn-icon delete" title="Cancel Booking" aria-label="Cancel Booking" onClick={() => handleCancelBooking(b.id)}>
-                            <i className="fas fa-times-circle"></i>
+                        {canCancel && (
+                          <button
+                            type="button"
+                            className="btn-icon delete"
+                            title="Cancel Booking"
+                            aria-label={`Cancel booking ${booking.id}`}
+                            onClick={() =>
+                              handleCancelBooking(booking.id)
+                            }
+                          >
+                            <i className="fas fa-times-circle" />
                           </button>
                         )}
                       </td>
@@ -214,100 +492,178 @@ const UserBookings = () => {
         </div>
       </section>
 
-      {/* Booking Modal */}
       {isModalOpen && (
-        <div className="modal active" onClick={handleCloseModal}>
-          <div className="modal-content" onClick={(e) => e.stopPropagation()}>
+        <div
+          className="modal active"
+          onClick={handleCloseModal}
+        >
+          <div
+            className="modal-content"
+            onClick={(event) => event.stopPropagation()}
+          >
             <div className="modal-header">
               <h3>Request Appointment</h3>
-              <button type="button" className="modal-close" onClick={handleCloseModal}>&times;</button>
+
+              <button
+                type="button"
+                className="modal-close"
+                onClick={handleCloseModal}
+                aria-label="Close booking form"
+              >
+                &times;
+              </button>
             </div>
+
             <form onSubmit={handleBookingSubmit}>
               <div className="modal-body">
+                {error && (
+                  <p role="alert" style={{ color: '#b42318' }}>
+                    {error}
+                  </p>
+                )}
+
                 <div className="form-group">
                   <label>Select Pet *</label>
-                  <select 
-                    className="form-control" 
-                    required 
+
+                  <select
+                    className="form-control"
+                    required
                     value={bookingFormData.petId}
-                    onChange={(e) => setBookingFormData({...bookingFormData, petId: e.target.value})}
+                    onChange={(event) =>
+                      setBookingFormData({
+                        ...bookingFormData,
+                        petId: event.target.value,
+                      })
+                    }
+                    style={fieldStyle}
                   >
-                    <option value="" disabled>Select Pet</option>
-                    {pets.length === 0 ? (
-                      <option value="" disabled>No pets found. Please update profile.</option>
-                    ) : (
-                      pets.map(p => (
-                        <option key={p.id} value={p.id}>{p.name} ({p.species})</option>
-                      ))
-                    )}
+                    <option value="" disabled>
+                      Select Pet
+                    </option>
+
+                    {pets.map((pet) => (
+                      <option key={pet.id} value={pet.id}>
+                        {pet.name} ({pet.species})
+                      </option>
+                    ))}
                   </select>
-                  <small style={{ display: 'block', marginTop: '5px', color: 'var(--text-muted)' }}>
-                    Don't see your pet? <Link to="/user/profile">Update your profile</Link> to add pets.
-                  </small>
+
+                  {pets.length === 0 ? (
+                    <small style={{ display: 'block', marginTop: 5 }}>
+                      No pets found. <Link to="/user/pets">View My Pets</Link>
+                    </small>
+                  ) : (
+                    <small style={{ display: 'block', marginTop: 5 }}>
+                      Don't see your pet?{' '}
+                      <Link to="/user/profile">Update your profile</Link>.
+                    </small>
+                  )}
                 </div>
 
                 <div className="form-group">
                   <label>Service *</label>
-                  <select 
-                    className="form-control" 
+
+                  <select
+                    className="form-control"
                     required
                     value={bookingFormData.service}
-                    onChange={(e) => setBookingFormData({...bookingFormData, service: e.target.value})}
+                    onChange={(event) =>
+                      setBookingFormData({
+                        ...bookingFormData,
+                        service: event.target.value,
+                      })
+                    }
+                    style={fieldStyle}
                   >
-                    <option value="" disabled>Select Service</option>
-                    <option value="Physical Exam">Physical Exam</option>
-                    <option value="Dental Care">Dental Care</option>
-                    <option value="Flea and Tick Control">Flea and Tick Control</option>
-                    <option value="Pet Nutrition">Pet Nutrition</option>
-                    <option value="Pet Food">Pet Food</option>
-                    <option value="Pet Accessories">Pet Accessories</option>
-                    <option value="Health Products">Health Products</option>
-                    <option value="Pet Adoption">Pet Adoption</option>
-                    <option value="Training Supplies">Training Supplies</option>
-                    <option value="Pet Grooming">Pet Grooming</option>
-                    <option value="Warm Bathing">Warm Bathing</option>
-                    <option value="Pet Vaccination">Pet Vaccination</option>
-                    <option value="Pet Boarding">Pet Boarding</option>
+                    <option value="" disabled>
+                      Select Service
+                    </option>
+
+                    {services.map((service) => (
+                      <option key={service} value={service}>
+                        {service}
+                      </option>
+                    ))}
                   </select>
                 </div>
 
                 <div className="modal-grid-2">
                   <div className="form-group">
                     <label>Appointment Date *</label>
-                    <input 
-                      type="date" 
-                      className="form-control" 
-                      required 
+
+                    <input
+                      type="date"
+                      className="form-control"
+                      required
+                      min={tomorrow()}
                       value={bookingFormData.date}
-                      onChange={(e) => setBookingFormData({...bookingFormData, date: e.target.value})}
+                      onChange={(event) =>
+                        setBookingFormData({
+                          ...bookingFormData,
+                          date: event.target.value,
+                        })
+                      }
+                      style={fieldStyle}
                     />
                   </div>
+
                   <div className="form-group">
                     <label>Appointment Time *</label>
-                    <input 
-                      type="time" 
-                      className="form-control" 
-                      required 
+
+                    <input
+                      type="time"
+                      className="form-control"
+                      required
                       value={bookingFormData.time}
-                      onChange={(e) => setBookingFormData({...bookingFormData, time: e.target.value})}
+                      onChange={(event) =>
+                        setBookingFormData({
+                          ...bookingFormData,
+                          time: event.target.value,
+                        })
+                      }
+                      style={fieldStyle}
                     />
                   </div>
                 </div>
 
                 <div className="form-group">
                   <label>Additional Notes</label>
-                  <textarea 
-                    className="form-control" 
-                    rows="3" 
+
+                  <textarea
+                    className="form-control"
+                    rows="3"
                     placeholder="Enter special requests, allergies, behavioral notes, etc."
                     value={bookingFormData.notes}
-                    onChange={(e) => setBookingFormData({...bookingFormData, notes: e.target.value})}
-                  ></textarea>
+                    onChange={(event) =>
+                      setBookingFormData({
+                        ...bookingFormData,
+                        notes: event.target.value,
+                      })
+                    }
+                    style={fieldStyle}
+                  />
                 </div>
               </div>
+
               <div className="modal-footer">
-                <button type="button" className="btn-outline" onClick={handleCloseModal} style={{ padding: '8px 24px' }}>Cancel</button>
-                <button type="submit" className="btn-primary" style={{ padding: '8px 24px' }}>Confirm Booking</button>
+                <button
+                  type="button"
+                  className="btn-outline"
+                  onClick={handleCloseModal}
+                  disabled={saving}
+                  style={{ padding: '8px 24px' }}
+                >
+                  Cancel
+                </button>
+
+                <button
+                  type="submit"
+                  className="btn-primary"
+                  disabled={saving || pets.length === 0}
+                  style={{ padding: '8px 24px' }}
+                >
+                  {saving ? 'Submitting...' : 'Confirm Booking'}
+                </button>
               </div>
             </form>
           </div>

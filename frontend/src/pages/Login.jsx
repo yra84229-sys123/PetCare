@@ -1,106 +1,101 @@
 import { useState, useEffect } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { initializeApp, getApps, getApp } from "firebase/app";
-import { getAuth, signInWithEmailAndPassword, GoogleAuthProvider, signInWithPopup } from "firebase/auth";
-
-const firebaseConfig = {
-  apiKey: "AIzaSyBhrDKZV_BDbDy9hDmcU6_MneQKx8aiijE",
-  authDomain: "petcare-e518d.firebaseapp.com",
-  projectId: "petcare-e518d",
-  storageBucket: "petcare-e518d.firebasestorage.app",
-  messagingSenderId: "1024623908060",
-  appId: "1:1024623908060:web:a294146194b01407991019",
-  measurementId: "G-FLQHNL3EHT"
-};
-
-const app = !getApps().length ? initializeApp(firebaseConfig) : getApp();
-const auth = getAuth(app);
-const provider = new GoogleAuthProvider();
+import api from '../services/api';
 
 const Login = () => {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
+  const [loading, setLoading] = useState(false);
   const navigate = useNavigate();
 
   useEffect(() => {
-    // Reset login page opacity when it loads
     const authSection = document.querySelector('.auth-section');
+
     if (authSection) {
       authSection.style.opacity = '1';
       authSection.style.transition = 'none';
     }
 
-    const userJson = localStorage.getItem("petcare_logged_in_user");
+    const userJson = sessionStorage.getItem('petcare_logged_in_user');
+
     if (userJson) {
       try {
         const user = JSON.parse(userJson);
-        if (user.role === "admin") navigate('/admin/dashboard');
-        else navigate('/user/dashboard');
-      } catch (_e) {
-        // invalid json
+
+        navigate(
+          user.role === 'admin'
+            ? '/admin/dashboard'
+            : '/user/dashboard',
+          { replace: true }
+        );
+      } catch {
+        sessionStorage.removeItem('petcare_logged_in_user');
+        sessionStorage.removeItem('petcare_token');
       }
     }
   }, [navigate]);
 
-  const handleSuccessfulLogin = async (user) => {
-    const userEmail = user.email ? user.email.toLowerCase() : '';
-    const role = (userEmail === "admin@petcare.com") ? "admin" : "user";
-
-    const userData = {
-      id: user.uid,
-      name: user.displayName || (userEmail ? userEmail.split('@')[0] : 'User'),
-      email: userEmail,
-      role: role,
-      status: "Active"
-    };
-
-    if (window.PetCareDB) {
-      try {
-        await window.PetCareDB.usersManager.ensureUserExists(userData);
-      } catch (e) {
-        console.error("Failed to ensure user in Firestore:", e);
-      }
-    }
-
-    localStorage.setItem("petcare_logged_in_user", JSON.stringify(userData));
-    alert("Login Successful! Redirecting...");
-    
-    // Smooth fade-out of login page before navigation
-    const authSection = document.querySelector('.auth-section');
-    if (authSection) {
-      authSection.style.opacity = '0';
-      authSection.style.transition = 'opacity 0.28s ease-out';
-    }
-    
-    // Wait for fade to complete before navigating
-    setTimeout(() => {
-      if (role === "admin") {
-        navigate('/admin/dashboard');
-      } else {
-        navigate('/user/dashboard');
-      }
-    }, 280);
-  };
-
   const handleLogin = async (e) => {
     e.preventDefault();
+    setLoading(true);
+
     try {
-      const userCredential = await signInWithEmailAndPassword(auth, email, password);
-      await handleSuccessfulLogin(userCredential.user);
-    } catch (error) {
-      alert(error.message);
+      const response = await api.post('/login', {
+        email: email.trim().toLowerCase(),
+        password,
+      });
+
+      const { token, user } = response.data;
+
+      sessionStorage.setItem('petcare_token', token);
+      sessionStorage.setItem(
+        'petcare_logged_in_user',
+        JSON.stringify(user)
+      );
+
+      alert('Login successful! Redirecting...');
+
+      const authSection = document.querySelector('.auth-section');
+
+      if (authSection) {
+        authSection.style.opacity = '0';
+        authSection.style.transition = 'opacity 0.28s ease-out';
+      }
+
+      setTimeout(() => {
+        navigate(
+          user.role === 'admin'
+            ? '/admin/dashboard'
+            : '/user/dashboard',
+          { replace: true }
+        );
+      }, 280);
+
+} catch (error) {
+  console.error('Login error:', error);
+  console.error('API response:', error.response?.data);
+  console.error('Request URL:', error.config?.url);
+  console.error('Backend URL:', error.config?.baseURL);
+
+  const errors = error.response?.data?.errors;
+
+  const message = errors
+    ? Object.values(errors).flat().join('\n')
+    : error.response?.data?.message ||
+      error.message ||
+      'Login failed. Please check the browser console.';
+
+  alert(message);
+}
+finally {
+      setLoading(false);
     }
   };
 
-  const handleGoogleLogin = async () => {
-    try {
-      const result = await signInWithPopup(auth, provider);
-      await handleSuccessfulLogin(result.user);
-    } catch (error) {
-      alert(error.message);
-    }
-  };
+  const handleGoogleLogin = () => {
+  window.location.href = 'http://127.0.0.1:8000/auth/google/redirect';
+};
 
   return (
     <main>
@@ -113,8 +108,11 @@ const Login = () => {
             <div className="auth-badge">
               <i className="fas fa-paw"></i>
             </div>
+
             <h2>Login</h2>
-            <p className="login-subtitle">Welcome back! Please login to your account.</p>
+            <p className="login-subtitle">
+              Welcome back! Please login to your account.
+            </p>
 
             <form onSubmit={handleLogin} className="auth-form">
               <div className="form-group">
@@ -133,11 +131,14 @@ const Login = () => {
               <div className="form-group auth-password-group">
                 <div className="password-header">
                   <label htmlFor="password">Password</label>
-                  <Link to="#" className="forgot-link">Forgot Password?</Link>
+                  <Link to="#" className="forgot-link">
+                    Forgot Password?
+                  </Link>
                 </div>
+
                 <div className="auth-input-wrapper">
                   <input
-                    type={showPassword ? "text" : "password"}
+                    type={showPassword ? 'text' : 'password'}
                     id="password"
                     className="form-control"
                     placeholder="Enter your password"
@@ -145,14 +146,30 @@ const Login = () => {
                     value={password}
                     onChange={(e) => setPassword(e.target.value)}
                   />
+
                   <i
                     className={`far ${showPassword ? 'fa-eye' : 'fa-eye-slash'} toggle-pw`}
                     onClick={() => setShowPassword(!showPassword)}
+                    role="button"
+                    tabIndex={0}
+                    aria-label={showPassword ? 'Hide password' : 'Show password'}
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter' || e.key === ' ') {
+                        e.preventDefault();
+                        setShowPassword(!showPassword);
+                      }
+                    }}
                   ></i>
                 </div>
               </div>
 
-              <button type="submit" className="btn-primary login-btn">Login</button>
+              <button
+                type="submit"
+                className="btn-primary login-btn"
+                disabled={loading}
+              >
+                {loading ? 'Logging in...' : 'Login'}
+              </button>
 
               <div className="auth-divider">
                 <hr className="auth-divider-line" />
@@ -160,8 +177,15 @@ const Login = () => {
                 <hr className="auth-divider-line" />
               </div>
 
-              <button type="button" onClick={handleGoogleLogin} className="btn-outline login-btn google-btn">
-                <img src="https://www.gstatic.com/firebasejs/ui/2.0.0/images/auth/google.svg" alt="Google" />
+              <button
+                type="button"
+                onClick={handleGoogleLogin}
+                className="btn-outline login-btn google-btn"
+              >
+                <img
+                  src="https://www.gstatic.com/firebasejs/ui/2.0.0/images/auth/google.svg"
+                  alt="Google"
+                />
                 Sign in with Google
               </button>
 

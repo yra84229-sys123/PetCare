@@ -1,26 +1,24 @@
 import { useCallback, useEffect, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 
-/**
- * Shared UI state and smooth interaction helpers for Admin and User dashboards.
- */
 export function useDashboardUI() {
   const [isSidebarOpen, setIsSidebarOpen] = useState(false);
   const [isScrolled, setIsScrolled] = useState(false);
   const location = useLocation();
   const navigate = useNavigate();
 
-  // Close mobile drawer automatically on route change
   useEffect(() => {
     setIsSidebarOpen(false);
   }, [location.pathname]);
 
-  // Smooth scroll-aware header state throttled with requestAnimationFrame
   useEffect(() => {
     let ticking = false;
+
     const onScroll = () => {
       if (ticking) return;
+
       ticking = true;
+
       window.requestAnimationFrame(() => {
         setIsScrolled(window.scrollY > 12);
         ticking = false;
@@ -29,6 +27,7 @@ export function useDashboardUI() {
 
     onScroll();
     window.addEventListener('scroll', onScroll, { passive: true });
+
     return () => window.removeEventListener('scroll', onScroll);
   }, []);
 
@@ -40,22 +39,33 @@ export function useDashboardUI() {
     setIsSidebarOpen(false);
   }, []);
 
-  const handleLogout = useCallback(async (e) => {
-    e.preventDefault();
+  const handleLogout = useCallback(async (event) => {
+    event.preventDefault();
+
     if (!window.confirm('Are you sure you want to log out?')) return;
 
-    if (window.PetCareDB) {
-      await window.PetCareDB.auth.logout();
-    }
-    localStorage.removeItem('petcare_logged_in_user');
+    const token = sessionStorage.getItem('petcare_token');
 
-    const wrapper = document.querySelector('.dashboard-wrapper');
-    if (wrapper) {
-      wrapper.style.opacity = '0';
-      wrapper.style.transform = 'translate3d(0, 6px, 0)';
-      wrapper.style.transition = 'opacity 0.25s ease-out, transform 0.25s ease-out';
+    try {
+      if (token) {
+        await fetch('http://127.0.0.1:8000/api/logout', {
+          method: 'POST',
+          headers: {
+            Accept: 'application/json',
+            Authorization: `Bearer ${token}`,
+          },
+        });
+      }
+    } catch (error) {
+      console.error('Logout request failed:', error);
+    } finally {
+      sessionStorage.removeItem('petcare_token');
+      sessionStorage.removeItem('petcare_logged_in_user');
+      localStorage.removeItem('petcare_token');
+      localStorage.removeItem('petcare_logged_in_user');
+
+      navigate('/login', { replace: true });
     }
-    setTimeout(() => navigate('/login'), 260);
   }, [navigate]);
 
   return {
@@ -64,6 +74,6 @@ export function useDashboardUI() {
     isScrolled,
     toggleSidebar,
     closeSidebar,
-    handleLogout
+    handleLogout,
   };
 }

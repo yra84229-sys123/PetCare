@@ -1,6 +1,8 @@
+
 import { HashRouter as Router, Routes, Route, Navigate } from 'react-router-dom';
 import PublicLayout from './layouts/PublicLayout';
 
+// Public pages
 import Home from './pages/Home';
 import Services from './pages/Services';
 import About from './pages/About';
@@ -9,6 +11,7 @@ import PetCareTips from './pages/PetCareTips';
 import Contact from './pages/Contact';
 import Login from './pages/Login';
 import Register from './pages/Register';
+import GoogleCallback from './pages/GoogleCallback';
 
 // User Dashboard imports
 import UserLayout from './layouts/UserLayout';
@@ -16,10 +19,6 @@ import UserDashboard from './pages/user/Dashboard';
 import UserBookings from './pages/user/Bookings';
 import UserProfile from './pages/user/Profile';
 import UserMyPets from './pages/user/MyPets';
-import UserHealthRecords from './pages/user/HealthRecords';
-import UserAdoptionRequests from './pages/user/AdoptionRequests';
-import UserMyOrders from './pages/user/MyOrders';
-import UserNotifications from './pages/user/Notifications';
 import UserSettings from './pages/user/Settings';
 
 // Admin Dashboard imports
@@ -40,7 +39,7 @@ function App() {
   return (
     <Router>
       <Routes>
-
+        {/* Public website */}
         <Route element={<PublicLayout />}>
           <Route path="/" element={<Home />} />
           <Route path="/services" element={<Services />} />
@@ -52,18 +51,22 @@ function App() {
           <Route path="/register" element={<Register />} />
         </Route>
 
+        {/* Google OAuth callback */}
+        <Route
+          path="/google-callback"
+          element={<GoogleCallback />}
+        />
+
+        {/* User Dashboard */}
         <Route path="/user" element={<UserLayout />}>
           <Route path="dashboard" element={<UserDashboard />} />
           <Route path="bookings" element={<UserBookings />} />
           <Route path="profile" element={<UserProfile />} />
           <Route path="pets" element={<UserMyPets />} />
-          <Route path="health-records" element={<UserHealthRecords />} />
-          <Route path="adoptions" element={<UserAdoptionRequests />} />
-          <Route path="orders" element={<UserMyOrders />} />
-          <Route path="notifications" element={<UserNotifications />} />
           <Route path="settings" element={<UserSettings />} />
         </Route>
 
+        {/* Admin Dashboard */}
         <Route path="/admin" element={<AdminLayout />}>
           <Route path="dashboard" element={<AdminDashboard />} />
           <Route path="pets" element={<AdminPets />} />
@@ -78,8 +81,8 @@ function App() {
           <Route path="settings" element={<AdminSettings />} />
         </Route>
 
-        <Route path="*" element={<Navigate to="/" />} />
-
+        {/* Redirect unknown pages */}
+        <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>
     </Router>
   );

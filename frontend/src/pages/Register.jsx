@@ -1,85 +1,72 @@
 import { useState, useEffect } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { initializeApp, getApps, getApp } from "firebase/app";
-import { getAuth, createUserWithEmailAndPassword, GoogleAuthProvider, signInWithPopup } from "firebase/auth";
-
-const firebaseConfig = {
-  apiKey: "AIzaSyBhrDKZV_BDbDy9hDmcU6_MneQKx8aiijE",
-  authDomain: "petcare-e518d.firebaseapp.com",
-  projectId: "petcare-e518d",
-  storageBucket: "petcare-e518d.firebasestorage.app",
-  messagingSenderId: "1024623908060",
-  appId: "1:1024623908060:web:a294146194b01407991019",
-  measurementId: "G-FLQHNL3EHT"
-};
-
-const app = !getApps().length ? initializeApp(firebaseConfig) : getApp();
-const auth = getAuth(app);
-const provider = new GoogleAuthProvider();
+import api from '../services/api';
 
 const Register = () => {
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
+  const [loading, setLoading] = useState(false);
   const navigate = useNavigate();
 
   useEffect(() => {
-    const userJson = localStorage.getItem("petcare_logged_in_user");
+    const userJson = sessionStorage.getItem('petcare_logged_in_user');
+
     if (userJson) {
       try {
         const user = JSON.parse(userJson);
-        if (user.role === "admin") navigate('/admin/dashboard');
-        else navigate('/user/dashboard');
-      } catch (_e) {
-        // invalid json
+        navigate(
+          user.role === 'admin'
+            ? '/admin/dashboard'
+            : '/user/dashboard',
+          { replace: true }
+        );
+      } catch {
+        sessionStorage.removeItem('petcare_logged_in_user');
+        sessionStorage.removeItem('petcare_token');
       }
     }
   }, [navigate]);
 
-  const handleSuccessfulRegistration = async (user, displayName) => {
-    const userEmail = user.email.toLowerCase();
-    const role = (userEmail === "admin@petcare.com") ? "admin" : "user";
-
-    const userData = {
-      id: user.uid,
-      name: displayName || user.displayName || userEmail.split('@')[0],
-      email: userEmail,
-      role: role,
-      status: "Active"
-    };
-
-    if (window.PetCareDB) {
-      try {
-        await window.PetCareDB.usersManager.ensureUserExists(userData);
-      } catch (e) {
-        console.error("Failed to ensure user in Firestore:", e);
-      }
-    }
-
-    localStorage.setItem("petcare_logged_in_user", JSON.stringify(userData));
-    alert("Registration successful! Redirecting...");
-    navigate('/user/dashboard');
-  };
-
   const handleRegister = async (e) => {
     e.preventDefault();
+    setLoading(true);
+
     try {
-      const userCredential = await createUserWithEmailAndPassword(auth, email, password);
-      await handleSuccessfulRegistration(userCredential.user, name);
-    } catch (err) {
-      alert("Error during registration: " + err.message);
+      const response = await api.post('/register', {
+        name: name.trim(),
+        email: email.trim().toLowerCase(),
+        password,
+      });
+
+      const { token, user } = response.data;
+
+      sessionStorage.setItem('petcare_token', token);
+      sessionStorage.setItem(
+        'petcare_logged_in_user',
+        JSON.stringify(user)
+      );
+
+      alert('Registration successful! Redirecting...');
+      navigate('/user/dashboard', { replace: true });
+    } catch (error) {
+      const errors = error.response?.data?.errors;
+      const message =
+        errors
+          ? Object.values(errors).flat().join('\n')
+          : error.response?.data?.message ||
+            'Unable to register. Please check your Laravel server and try again.';
+
+      alert(message);
+    } finally {
+      setLoading(false);
     }
   };
 
-  const handleGoogleRegister = async () => {
-    try {
-      const result = await signInWithPopup(auth, provider);
-      await handleSuccessfulRegistration(result.user, result.user.displayName);
-    } catch (error) {
-      alert("Error with Google Sign-In: " + error.message);
-    }
-  };
+  const handleGoogleRegister = () => {
+  window.location.href = 'http://127.0.0.1:8000/auth/google/redirect';
+};
 
   return (
     <main>
@@ -92,8 +79,11 @@ const Register = () => {
             <div className="auth-badge">
               <i className="fas fa-paw"></i>
             </div>
+
             <h2>Create Account</h2>
-            <p className="login-subtitle">Join us to easily book and manage pet appointments.</p>
+            <p className="login-subtitle">
+              Join us to easily book and manage pet appointments.
+            </p>
 
             <form onSubmit={handleRegister} className="auth-form">
               <div className="form-group">
@@ -104,6 +94,7 @@ const Register = () => {
                   className="form-control"
                   placeholder="Enter your full name"
                   required
+                  maxLength={255}
                   value={name}
                   onChange={(e) => setName(e.target.value)}
                 />
@@ -117,6 +108,7 @@ const Register = () => {
                   className="form-control"
                   placeholder="Enter your email"
                   required
+                  maxLength={255}
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
                 />
@@ -126,22 +118,38 @@ const Register = () => {
                 <label htmlFor="regPassword">Password</label>
                 <div className="auth-input-wrapper">
                   <input
-                    type={showPassword ? "text" : "password"}
+                    type={showPassword ? 'text' : 'password'}
                     id="regPassword"
                     className="form-control"
-                    placeholder="Create a password"
+                    placeholder="Create a password (minimum 8 characters)"
                     required
+                    minLength={8}
                     value={password}
                     onChange={(e) => setPassword(e.target.value)}
                   />
                   <i
                     className={`far ${showPassword ? 'fa-eye' : 'fa-eye-slash'} toggle-pw`}
                     onClick={() => setShowPassword(!showPassword)}
+                    role="button"
+                    tabIndex={0}
+                    aria-label={showPassword ? 'Hide password' : 'Show password'}
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter' || e.key === ' ') {
+                        e.preventDefault();
+                        setShowPassword(!showPassword);
+                      }
+                    }}
                   ></i>
                 </div>
               </div>
 
-              <button type="submit" className="btn-primary login-btn">Sign Up</button>
+              <button
+                type="submit"
+                className="btn-primary login-btn"
+                disabled={loading}
+              >
+                {loading ? 'Creating Account...' : 'Sign Up'}
+              </button>
 
               <div className="auth-divider">
                 <hr className="auth-divider-line" />
@@ -149,8 +157,15 @@ const Register = () => {
                 <hr className="auth-divider-line" />
               </div>
 
-              <button type="button" onClick={handleGoogleRegister} className="btn-outline login-btn google-btn">
-                <img src="https://www.gstatic.com/firebasejs/ui/2.0.0/images/auth/google.svg" alt="Google" />
+              <button
+                type="button"
+                onClick={handleGoogleRegister}
+                className="btn-outline login-btn google-btn"
+              >
+                <img
+                  src="https://www.gstatic.com/firebasejs/ui/2.0.0/images/auth/google.svg"
+                  alt="Google"
+                />
                 Sign up with Google
               </button>
 
