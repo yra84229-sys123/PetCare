@@ -39,6 +39,7 @@ return [
             'GOOGLE_REDIRECT_URI',
             'http://127.0.0.1:8000/auth/google/callback'
         ),
+        'frontend_url' => env('FRONTEND_URL', 'http://localhost:5173'),
     ],
 
 ];

@@ -11,8 +11,9 @@ const Header = () => {
   const navigate = useNavigate();
 
   useEffect(() => {
-    const userJson = localStorage.getItem('petcare_logged_in_user');
-    if (userJson) {
+    const token = sessionStorage.getItem('petcare_token');
+    const userJson = sessionStorage.getItem('petcare_logged_in_user');
+    if (token && userJson) {
       try {
         setLoggedInUser(JSON.parse(userJson));
       } catch (e) {

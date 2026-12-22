@@ -1,6 +1,6 @@
 import { useState, useEffect } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import api from '../services/api';
+import api, { BACKEND_ORIGIN } from '../services/api';
 
 const Login = () => {
   const [email, setEmail] = useState('');
@@ -80,11 +80,13 @@ const Login = () => {
 
   const errors = error.response?.data?.errors;
 
-  const message = errors
-    ? Object.values(errors).flat().join('\n')
-    : error.response?.data?.message ||
-      error.message ||
-      'Login failed. Please check the browser console.';
+  const message = !error.response
+    ? `Cannot reach the Laravel API at ${error.config?.baseURL || BACKEND_ORIGIN}. Make sure your backend server is running and CORS is enabled.`
+    : errors
+      ? Object.values(errors).flat().join('\n')
+      : error.response?.data?.message ||
+        error.message ||
+        'Login failed. Please check the browser console.';
 
   alert(message);
 }
@@ -94,8 +96,8 @@ finally {
   };
 
   const handleGoogleLogin = () => {
-  window.location.href = 'http://127.0.0.1:8000/auth/google/redirect';
-};
+    window.location.href = `${BACKEND_ORIGIN}/auth/google/redirect`;
+  };
 
   return (
     <main>

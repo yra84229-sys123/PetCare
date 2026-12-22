@@ -1,6 +1,6 @@
 import { useState, useEffect } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import api from '../services/api';
+import api, { BACKEND_ORIGIN } from '../services/api';
 
 const Register = () => {
   const [name, setName] = useState('');
@@ -52,8 +52,9 @@ const Register = () => {
       navigate('/user/dashboard', { replace: true });
     } catch (error) {
       const errors = error.response?.data?.errors;
-      const message =
-        errors
+      const message = !error.response
+        ? `Cannot reach the Laravel API at ${error.config?.baseURL || BACKEND_ORIGIN}. Make sure your backend server is running.`
+        : errors
           ? Object.values(errors).flat().join('\n')
           : error.response?.data?.message ||
             'Unable to register. Please check your Laravel server and try again.';
@@ -65,8 +66,8 @@ const Register = () => {
   };
 
   const handleGoogleRegister = () => {
-  window.location.href = 'http://127.0.0.1:8000/auth/google/redirect';
-};
+    window.location.href = `${BACKEND_ORIGIN}/auth/google/redirect`;
+  };
 
   return (
     <main>

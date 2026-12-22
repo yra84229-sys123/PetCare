@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
+import api from '../services/api';
 
 export function useDashboardUI() {
   const [isSidebarOpen, setIsSidebarOpen] = useState(false);
@@ -48,13 +49,7 @@ export function useDashboardUI() {
 
     try {
       if (token) {
-        await fetch('http://127.0.0.1:8000/api/logout', {
-          method: 'POST',
-          headers: {
-            Accept: 'application/json',
-            Authorization: `Bearer ${token}`,
-          },
-        });
+        await api.post('/logout');
       }
     } catch (error) {
       console.error('Logout request failed:', error);

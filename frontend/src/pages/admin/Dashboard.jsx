@@ -1,8 +1,7 @@
 ﻿
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
-
-const API_URL = 'http://127.0.0.1:8000/api';
+import api from '../../services/api';
 
 const emptyStats = {
   totalPets: 0,
@@ -53,35 +52,21 @@ const AdminDashboard = () => {
 
     let cancelled = false;
 
-    const fetchCollection = async (endpoint, token) => {
-      const response = await fetch(`${API_URL}/${endpoint}`, {
-        headers: {
-          Accept: 'application/json',
-          ...(token ? { Authorization: `Bearer ${token}` } : {}),
-        },
-      });
-
-      if (!response.ok) {
-        throw new Error(
-          `Could not load ${endpoint}: HTTP ${response.status}`
-        );
-      }
-
-      return getCollection(await response.json());
+    const fetchCollection = async (endpoint) => {
+      const response = await api.get(`/${endpoint}`);
+      return getCollection(response.data);
     };
 
     const loadData = async () => {
       setLoading(true);
       setError('');
 
-      const token = sessionStorage.getItem('petcare_token');
-
       try {
         // Load core data from the Laravel API.
         const [pets, owners, users] = await Promise.all([
-          fetchCollection('pets', token),
-          fetchCollection('owners', token),
-          fetchCollection('users', token),
+          fetchCollection('pets'),
+          fetchCollection('owners'),
+          fetchCollection('users'),
         ]);
 
         // Bookings are optional until the Laravel booking API is available.
@@ -89,7 +74,7 @@ const AdminDashboard = () => {
         let bookingsAvailable = true;
 
         try {
-          bookings = await fetchCollection('bookings', token);
+          bookings = await fetchCollection('bookings');
         } catch (bookingError) {
           bookingsAvailable = false;
           console.warn(
