@@ -7,10 +7,10 @@ export const API_BASE_URL = (
 export const BACKEND_ORIGIN = API_BASE_URL.replace(/\/api$/, '');
 
 const api = axios.create({
-  baseURL: API_BASE_URL,
+  baseURL: "https://api.thonyoura.lol/api",
   headers: {
-    Accept: 'application/json',
-    'Content-Type': 'application/json',
+    "Content-Type": "application/json",
+    Accept: "application/json",
   },
 });
 
