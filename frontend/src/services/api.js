@@ -1,16 +1,14 @@
 import axios from 'axios';
 
-export const API_BASE_URL = (
-  import.meta.env.VITE_API_BASE_URL || 'http://127.0.0.1:8000/api'
-).replace(/\/+$/, '');
+export const API_BASE_URL = 'https://api.thonyoura.lol/api';
 
-export const BACKEND_ORIGIN = API_BASE_URL.replace(/\/api$/, '');
+export const BACKEND_ORIGIN = 'https://api.thonyoura.lol';
 
 const api = axios.create({
-  baseURL: "https://api.thonyoura.lol/api",
+  baseURL: API_BASE_URL,
   headers: {
-    "Content-Type": "application/json",
-    Accept: "application/json",
+    'Content-Type': 'application/json',
+    Accept: 'application/json',
   },
 });
 
